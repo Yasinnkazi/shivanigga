@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Shiva Khan - Result Portal{% endblock %}
+{% block content %}
+<h4 class="section-title mb-1"><i class="bi bi-award text-primary me-2"></i>Result Portal</h4>
+<p class="section-sub mb-4">Check your examination results by Roll Number.</p>
+
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="card p-4">
+            <form method="POST" action="{{ url_for('results') }}">
+                <label class="form-label">Roll Number</label>
+                <div class="input-group mb-3">
+                    <span class="input-group-text"><i class="bi bi-upc-scan"></i></span>
+                    <input type="text" name="roll_no" class="form-control" placeholder="e.g. BCS2026-001" value="{{ request.form.get('roll_no', '') }}" required>
+                </div>
+                <button type="submit" class="btn btn-primary w-100"><i class="bi bi-search me-1"></i>View Result</button>
+            </form>
+
+            <div class="mt-3 p-2 rounded bg-warning bg-opacity-10 small text-dark border border-warning-subtle">
+                <i class="bi bi-exclamation-triangle-fill me-1"></i>Educational security lab - intentionally vulnerable search.
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        {% if executed_sql %}
+            <div class="mb-3">
+                <div class="small text-muted mb-1"><i class="bi bi-code-slash me-1"></i>Query executed</div>
+                <div class="sql-box">{{ executed_sql }}</div>
+            </div>
+        {% endif %}
+
+        {% if summary %}
+            <div class="row g-3 mb-3">
+                <div class="col-3"><div class="stat-tile text-center"><div class="stat-num">{{ summary.subjects }}</div><div class="text-muted small">Subjects</div></div></div>
+                <div class="col-3"><div class="stat-tile text-center"><div class="stat-num">{{ summary.obtained }}/<small>{{ summary.max }}</small></div><div class="text-muted small">Marks</div></div></div>
+                <div class="col-3"><div class="stat-tile text-center"><div class="stat-num">{{ summary.percentage }}%</div><div class="text-muted small">Percentage</div></div></div>
+                <div class="col-3"><div class="stat-tile text-center"><div class="stat-num text-success">{{ summary.grade }}</div><div class="text-muted small">Grade</div></div></div>
+            </div>
+
+            <div class="card">
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead>
+                                <tr><th>#</th><th>Subject</th><th>Exam</th><th>Semester</th><th>Marks</th><th>Percentage</th><th>Grade</th></tr>
+                            </thead>
+                            <tbody>
+                                {% for r in results %}
+                                <tr>
+                                    <td>{{ loop.index }}</td>
+                                    <td class="fw-semibold">{{ r.subject }}</td>
+                                    <td class="small">{{ r.exam_type }}</td>
+                                    <td>{{ r.semester }}</td>
+                                    <td>{{ r.marks }} / {{ r.total }}</td>
+                                    <td>{{ r.percentage|pct }}%</td>
+                                    <td><span class="badge text-bg-success">{{ r.grade }}</span></td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        {% elif search_done %}
+            <div class="alert alert-warning"><i class="bi bi-exclamation-triangle me-1"></i>No results published for that roll number.</div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
