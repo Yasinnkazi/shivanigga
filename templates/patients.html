@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}CarePoint - Patient Records{% endblock %}
+{% block content %}
+<h2 style="font-weight:800;margin-bottom:6px;">Patient Records</h2>
+<p class="muted" style="margin-bottom:18px;">Look up an admitted patient by their patient ID (e.g. P-2026-001).</p>
+
+<div class="card" style="max-width:640px;">
+  <form method="POST" action="{{ url_for('patients') }}">
+    <label class="form-label">Patient ID</label>
+    <input type="text" name="patient_id" class="form-control" placeholder="e.g. P-2026-001">
+    <button type="submit" class="btn btn-block">View Record</button>
+  </form>
+  {% if executed_sql %}
+    <div class="sql-label">Query executed</div>
+    <div class="sql-box">{{ executed_sql }}</div>
+  {% endif %}
+</div>
+
+{% if patient %}
+<div class="card">
+  <div class="profile-strip">
+    <div class="avatar">{{ patient.full_name[0]|upper }}</div>
+    <div>
+      <div style="font-size:20px;font-weight:800;">{{ patient.full_name }}</div>
+      <div><span class="pill">{{ patient.patient_id }}</span> <span class="pill">{{ patient.department }}</span></div>
+    </div>
+  </div>
+  <div class="detail-grid">
+    <div><div class="lbl">Age</div><div class="val">{{ patient.age }} ({{ patient.gender }})</div></div>
+    <div><div class="lbl">Blood Group</div><div class="val">{{ patient.blood_group }}</div></div>
+    <div><div class="lbl">Diagnosis</div><div class="val">{{ patient.disease }}</div></div>
+    <div><div class="lbl">Room</div><div class="val">{{ patient.room }}</div></div>
+    <div><div class="lbl">Admitted On</div><div class="val">{{ patient.admitted_on }}</div></div>
+  </div>
+</div>
+{% elif searched %}
+<div class="alert alert-error">No patient found with that ID.</div>
+{% endif %}
+{% endblock %}

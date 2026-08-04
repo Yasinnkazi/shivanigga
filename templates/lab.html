@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}CarePoint - Lab Reports{% endblock %}
+{% block content %}
+<h2 style="font-weight:800;margin-bottom:6px;">Lab Reports</h2>
+<p class="muted" style="margin-bottom:18px;">Fetch a lab report by its report code (e.g. LAB-501).</p>
+
+<div class="card" style="max-width:640px;">
+  <form method="POST" action="{{ url_for('lab') }}">
+    <label class="form-label">Report code</label>
+    <input type="text" name="report_code" class="form-control" placeholder="e.g. LAB-501">
+    <button type="submit" class="btn btn-block">Fetch Report</button>
+  </form>
+  {% if executed_sql %}
+    <div class="sql-label">Query executed</div>
+    <div class="sql-box">{{ executed_sql }}</div>
+  {% endif %}
+</div>
+
+{% if report %}
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+    <div style="font-size:18px;font-weight:800;">{{ report.test_name }}</div>
+    <span class="pill">{{ report.report_code }}</span>
+  </div>
+  <div class="detail-grid">
+    <div><div class="lbl">Patient ID</div><div class="val">{{ report.patient_id }}</div></div>
+    <div><div class="lbl">Result</div><div class="val">{{ report.result }} {{ report.units }}</div></div>
+    <div><div class="lbl">Reference Range</div><div class="val">{{ report.reference_range or 'N/A' }}</div></div>
+    <div><div class="lbl">Reported By</div><div class="val">{{ report.reported_by }}</div></div>
+  </div>
+</div>
+{% elif searched %}
+<div class="alert alert-error">No report found with that code.</div>
+{% endif %}
+{% endblock %}

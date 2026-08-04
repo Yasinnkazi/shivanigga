@@ -1,10 +1,11 @@
 """
-Shiva Khan - Educational Student Management Portal (Flask version)
+CarePoint - Hospital SQL Injection Laboratory (Shiva Khan)
 
-Educational SQL Injection laboratory. EVERY database query in this project
-is built with raw SQL string concatenation - no prepared statements, no
-escaping, no parameterisation. This is INTENTIONAL so students can see how
-SQL Injection works and why it must be prevented.
+Educational SQL Injection lab built around a fictional hospital management
+system. Every database query in this project is built with raw SQL string
+concatenation - no prepared statements, no escaping, no parameterisation.
+This is INTENTIONAL so students can see how SQL Injection works in a
+healthcare context and why it must be prevented.
 
 WARNING: intentionally vulnerable application. Classroom / controlled lab
 use ONLY. Must never be deployed on a public server.
@@ -28,20 +29,19 @@ from flask import (
 from database import get_db, init_db
 
 app = Flask(__name__, static_folder="assets", static_url_path="/assets")
-app.secret_key = "shiva-khan-sqli-lab-2026"
+app.secret_key = "shiva-khan-carepoint-lab-2026"
 
 # Create + seed the SQLite database on startup (idempotent). On Vercel the
 # file lives in /tmp and is re-seeded on every cold start - fine for a lab.
 init_db()
 
 NAV_ITEMS = [
-    {"label": "Home", "endpoint": "index", "icon": "bi-house-door"},
-    {"label": "About", "endpoint": "about", "icon": "bi-info-circle"},
-    {"label": "Courses", "endpoint": "courses", "icon": "bi-journal-bookmark"},
-    {"label": "Faculty", "endpoint": "faculty", "icon": "bi-people"},
-    {"label": "Student Search", "endpoint": "student_search", "icon": "bi-search"},
-    {"label": "Result Portal", "endpoint": "results", "icon": "bi-award"},
-    {"label": "Contact", "endpoint": "contact", "icon": "bi-envelope"},
+    {"label": "Home", "endpoint": "index", "icon": "\U0001F3E5"},
+    {"label": "Patients", "endpoint": "patients", "icon": "\U0001F468"},
+    {"label": "Pharmacy", "endpoint": "pharmacy", "icon": "\U0001F48A"},
+    {"label": "Lab Reports", "endpoint": "lab", "icon": "\U0001F52C"},
+    {"label": "Doctor Login", "endpoint": "doctor_login", "icon": "\U0001F9D1"},
+    {"label": "Admin", "endpoint": "admin_login", "icon": "\U0001F511"},
 ]
 
 
@@ -50,35 +50,7 @@ def inject_nav():
     return {"nav_items": NAV_ITEMS, "now": datetime.now()}
 
 
-@app.template_filter("money")
-def money(value):
-    """Thousands grouping: e.g. 45000.0 -> '45,000'."""
-    return f"{float(value):,.0f}"
-
-
-@app.template_filter("pct")
-def pct(value):
-    """Two-decimal format: e.g. 88.0 -> '88.00'."""
-    return f"{float(value):.2f}"
-
-
-def grade_for(pct):
-    if pct >= 90:
-        return "A+"
-    if pct >= 80:
-        return "A"
-    if pct >= 70:
-        return "B+"
-    if pct >= 60:
-        return "B"
-    if pct >= 50:
-        return "C"
-    if pct >= 40:
-        return "D"
-    return "F"
-
-
-def query(sql, args=()):
+def run(sql, args=()):
     """Run a query inside a connection and return rows (or None on error)."""
     conn = get_db()
     try:
@@ -96,105 +68,172 @@ def query(sql, args=()):
 # ============================================================
 @app.route("/")
 def index():
-    students = query("SELECT COUNT(*) AS c FROM students")
-    courses_total = query("SELECT COUNT(*) AS c FROM courses")
-    faculty_total = query("SELECT COUNT(*) AS c FROM faculty")
-    courses = query("SELECT * FROM courses ORDER BY name LIMIT 6") or []
-    faculty = query("SELECT * FROM faculty LIMIT 4") or []
-
-    notices = [
-        "Admissions open for the Academic Year 2026-27. Apply before 31st March 2026.",
-        "TY B.Sc. Computer Science Semester 6 practical examinations from 20th April 2026.",
-        "Annual Tech Fest 'CodeSprint 2026' on campus on 15th May 2026 - register now.",
-        "New Cyber Security and Data Science elective courses introduced this semester.",
-    ]
-
+    departments = run(
+        "SELECT department, COUNT(*) AS patients FROM patients "
+        "GROUP BY department ORDER BY patients DESC"
+    ) or []
+    totals = {
+        "patients": (run("SELECT COUNT(*) AS c FROM patients") or [{"c": 0}])[0]["c"],
+        "doctors": (run("SELECT COUNT(*) AS c FROM doctors") or [{"c": 0}])[0]["c"],
+        "medicines": (run("SELECT COUNT(*) AS c FROM medicines") or [{"c": 0}])[0]["c"],
+    }
     return render_template(
         "index.html",
         active="index",
-        count_students=students[0]["c"] if students else 0,
-        count_courses=courses_total[0]["c"] if courses_total else 0,
-        count_faculty=faculty_total[0]["c"] if faculty_total else 0,
-        courses=courses,
-        faculty=faculty,
-        notices=notices,
+        departments=departments,
+        totals=totals,
     )
 
 
 # ============================================================
-# ABOUT / COURSES / FACULTY / CONTACT
+# PATIENT RECORD LOOKUP (INTENTIONALLY VULNERABLE)
 # ============================================================
-@app.route("/about")
-def about():
-    return render_template("about.html", active="about")
+@app.route("/patients", methods=["GET", "POST"])
+def patients():
+    patient = None
+    executed_sql = None
+    searched = False
 
+    if request.method == "POST":
+        pid = request.form.get("patient_id", "").strip()
+        searched = True
+        # INTENTIONALLY VULNERABLE: raw concatenation in a WHERE clause.
+        sql = "SELECT * FROM patients WHERE patient_id = '" + pid + "'"
+        executed_sql = sql
+        rows = run(sql)
+        if rows:
+            patient = rows[0]
 
-@app.route("/courses")
-def courses():
-    rows = query("SELECT * FROM courses ORDER BY name") or []
-    return render_template("courses.html", active="courses", courses=rows)
-
-
-@app.route("/faculty")
-def faculty():
-    rows = query("SELECT * FROM faculty ORDER BY name") or []
-    return render_template("faculty.html", active="faculty", faculty=rows)
-
-
-@app.route("/contact", methods=["GET", "POST"])
-def contact():
-    sent = request.method == "POST"
-    sent_name = request.form.get("name", "") if sent else ""
     return render_template(
-        "contact.html", active="contact", sent=sent, sent_name=sent_name
+        "patients.html",
+        active="patients",
+        patient=patient,
+        executed_sql=executed_sql,
+        searched=searched,
     )
 
 
 # ============================================================
-# STUDENT LOGIN (INTENTIONALLY VULNERABLE)
+# PHARMACY SEARCH (INTENTIONALLY VULNERABLE)
 # ============================================================
-@app.route("/student-login", methods=["GET", "POST"])
-def student_login():
+@app.route("/pharmacy", methods=["GET", "POST"])
+def pharmacy():
+    query = ""
+    executed_sql = None
+    medicines = []
+
+    if request.method == "POST":
+        query = request.form.get("q", "").strip()
+        # INTENTIONALLY VULNERABLE: raw concatenation inside a LIKE clause.
+        sql = "SELECT * FROM medicines WHERE name LIKE '%" + query + "%'"
+        executed_sql = sql
+        medicines = run(sql) or []
+    else:
+        medicines = run("SELECT * FROM medicines ORDER BY name") or []
+
+    return render_template(
+        "pharmacy.html",
+        active="pharmacy",
+        medicines=medicines,
+        query=query,
+        executed_sql=executed_sql,
+    )
+
+
+# ============================================================
+# LAB REPORT LOOKUP (INTENTIONALLY VULNERABLE)
+# ============================================================
+@app.route("/lab", methods=["GET", "POST"])
+def lab():
+    report = None
+    executed_sql = None
+    searched = False
+
+    if request.method == "POST":
+        code = request.form.get("report_code", "").strip()
+        searched = True
+        # INTENTIONALLY VULNERABLE: raw concatenation in a WHERE clause.
+        sql = "SELECT * FROM lab_reports WHERE report_code = '" + code + "'"
+        executed_sql = sql
+        rows = run(sql)
+        if rows:
+            report = rows[0]
+
+    return render_template(
+        "lab.html",
+        active="lab",
+        report=report,
+        executed_sql=executed_sql,
+        searched=searched,
+    )
+
+
+# ============================================================
+# DOCTOR LOGIN (INTENTIONALLY VULNERABLE)
+# ============================================================
+@app.route("/login", methods=["GET", "POST"])
+def doctor_login():
     error = None
     executed_sql = None
 
     if request.method == "POST":
         username = request.form.get("username", "")
         password = request.form.get("password", "")
-
-        # INTENTIONALLY VULNERABLE: raw SQL concatenation - no prepared
-        # statements, no escaping, no parameterisation. Classroom only.
+        # INTENTIONALLY VULNERABLE: raw SQL concatenation.
         sql = (
-            "SELECT * FROM students WHERE username = '"
+            "SELECT * FROM doctors WHERE username = '"
             + username
             + "' AND password = '"
             + password
             + "'"
         )
         executed_sql = sql
-
-        rows = query(sql)
+        rows = run(sql)
         if rows:
-            student = rows[0]
-            session["student_id"] = student["id"]
-            session["student_name"] = student["name"]
-            session["student_roll"] = student["roll_no"]
-            session["student_email"] = student["email"]
+            doctor = rows[0]
+            session["doc_id"] = doctor["id"]
+            session["doc_name"] = doctor["full_name"]
+            session["doc_spec"] = doctor["specialization"]
             return redirect(url_for("dashboard"))
-        error = "Invalid username or password."
+        error = "Invalid doctor credentials."
 
     return render_template(
-        "student_login.html",
-        active="student_login",
+        "doctor_login.html",
+        active="doctor_login",
         error=error,
         executed_sql=executed_sql,
     )
 
 
 # ============================================================
+# DOCTOR DASHBOARD (safe after login)
+# ============================================================
+@app.route("/dashboard")
+def dashboard():
+    if "doc_id" not in session:
+        return redirect(url_for("doctor_login"))
+
+    doc_id = session["doc_id"]
+    my_patients = run(
+        "SELECT * FROM patients WHERE doctor_id = ? ORDER BY admitted_on DESC",
+        (doc_id,),
+    ) or []
+    my_appointments = run(
+        "SELECT * FROM appointments WHERE doctor_id = ? ORDER BY id DESC",
+        (doc_id,),
+    ) or []
+    return render_template(
+        "dashboard.html",
+        active="dashboard",
+        my_patients=my_patients,
+        my_appointments=my_appointments,
+    )
+
+
+# ============================================================
 # ADMIN LOGIN (INTENTIONALLY VULNERABLE)
 # ============================================================
-@app.route("/admin-login", methods=["GET", "POST"])
+@app.route("/admin", methods=["GET", "POST"])
 def admin_login():
     error = None
     executed_sql = None
@@ -202,7 +241,6 @@ def admin_login():
     if request.method == "POST":
         username = request.form.get("username", "")
         password = request.form.get("password", "")
-
         # INTENTIONALLY VULNERABLE: raw SQL concatenation.
         sql = (
             "SELECT * FROM admins WHERE username = '"
@@ -212,14 +250,12 @@ def admin_login():
             + "'"
         )
         executed_sql = sql
-
-        rows = query(sql)
+        rows = run(sql)
         if rows:
             admin = rows[0]
             session["admin_id"] = admin["id"]
             session["admin_name"] = admin["full_name"]
-            session["admin_role"] = admin["role"]
-            return redirect(url_for("dashboard"))
+            return redirect(url_for("admin_panel"))
         error = "Invalid admin credentials."
 
     return render_template(
@@ -231,134 +267,26 @@ def admin_login():
 
 
 # ============================================================
-# STUDENT SEARCH (INTENTIONALLY VULNERABLE)
+# ADMIN PANEL (after login)
 # ============================================================
-@app.route("/student-search", methods=["GET", "POST"])
-def student_search():
-    student = None
-    executed_sql = None
-    search_done = False
+@app.route("/admin/panel")
+def admin_panel():
+    if "admin_id" not in session:
+        return redirect(url_for("admin_login"))
 
-    if request.method == "POST":
-        roll = request.form.get("roll_no", "")
-        search_done = True
-
-        # INTENTIONALLY VULNERABLE: raw SQL concatenation in WHERE clause.
-        sql = (
-            "SELECT s.*, c.name AS course_name FROM students s "
-            "LEFT JOIN courses c ON s.course_id = c.id "
-            "WHERE s.roll_no = '" + roll + "'"
-        )
-        executed_sql = sql
-
-        rows = query(sql)
-        if rows:
-            student = rows[0]
-
+    doctors = run("SELECT * FROM doctors ORDER BY id") or []
+    patients = run("SELECT * FROM patients ORDER BY id") or []
+    appointments = run(
+        "SELECT a.*, p.full_name AS patient_name, d.full_name AS doctor_name "
+        "FROM appointments a JOIN patients p ON a.patient_id = p.patient_id "
+        "JOIN doctors d ON a.doctor_id = d.id ORDER BY a.id DESC"
+    ) or []
     return render_template(
-        "student_search.html",
-        active="student_search",
-        student=student,
-        executed_sql=executed_sql,
-        search_done=search_done,
-    )
-
-
-# ============================================================
-# RESULT PORTAL (INTENTIONALLY VULNERABLE)
-# ============================================================
-@app.route("/results", methods=["GET", "POST"])
-def results():
-    rows = None
-    executed_sql = None
-    search_done = False
-    summary = None
-
-    if request.method == "POST":
-        roll = request.form.get("roll_no", "")
-        search_done = True
-
-        # INTENTIONALLY VULNERABLE: raw SQL concatenation in WHERE clause.
-        sql = (
-            "SELECT * FROM results WHERE roll_no = '"
-            + roll
-            + "' ORDER BY semester DESC, subject ASC"
-        )
-        executed_sql = sql
-
-        rows = query(sql)
-        if rows:
-            total_marks = sum(r["total"] for r in rows)
-            total_obtained = sum(r["marks"] for r in rows)
-            overall_pct = round((total_obtained / total_marks) * 100, 2) if total_marks else 0
-            summary = {
-                "subjects": len(rows),
-                "obtained": total_obtained,
-                "max": total_marks,
-                "percentage": overall_pct,
-                "grade": grade_for(overall_pct),
-            }
-
-    return render_template(
-        "results.html",
-        active="results",
-        results=rows or [],
-        executed_sql=executed_sql,
-        search_done=search_done,
-        summary=summary,
-    )
-
-
-# ============================================================
-# DASHBOARD (student or admin)
-# ============================================================
-@app.route("/dashboard")
-def dashboard():
-    is_student = "student_id" in session
-    is_admin = "admin_id" in session
-
-    if not is_student and not is_admin:
-        return redirect(url_for("index"))
-
-    student_info = None
-    my_results = []
-
-    if is_student:
-        roll = session["student_roll"]
-        # Vulnerable-style query (roll is server-side, kept consistent with the lab).
-        sql = (
-            "SELECT s.*, c.name AS course_name FROM students s "
-            "LEFT JOIN courses c ON s.course_id = c.id "
-            "WHERE s.roll_no = '" + roll + "'"
-        )
-        rows = query(sql)
-        if rows:
-            student_info = rows[0]
-        my_results = query(
-            "SELECT * FROM results WHERE roll_no = '"
-            + roll
-            + "' ORDER BY semester DESC, subject ASC"
-        ) or []
-
-    students_list = courses_list = faculty_list = []
-    if is_admin:
-        students_list = query(
-            "SELECT s.*, c.name AS course_name FROM students s "
-            "LEFT JOIN courses c ON s.course_id = c.id ORDER BY s.roll_no"
-        ) or []
-        courses_list = query("SELECT * FROM courses ORDER BY name") or []
-        faculty_list = query("SELECT * FROM faculty ORDER BY name") or []
-
-    return render_template(
-        "dashboard.html",
-        active="dashboard",
-        is_student=is_student,
-        is_admin=is_admin,
-        student_info=student_info,
-        my_results=my_results,
-        students_list=students_list,
-        courses_list=courses_list,
-        faculty_list=faculty_list,
+        "admin_panel.html",
+        active="admin_panel",
+        doctors=doctors,
+        patients=patients,
+        appointments=appointments,
     )
 
 

@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}CarePoint - Pharmacy{% endblock %}
+{% block content %}
+<h2 style="font-weight:800;margin-bottom:6px;">Hospital Pharmacy</h2>
+<p class="muted" style="margin-bottom:18px;">Search the medicine inventory by name.</p>
+
+<div class="card">
+  <form method="POST" action="{{ url_for('pharmacy') }}">
+    <label class="form-label">Search medicines</label>
+    <input type="text" name="q" class="form-control" placeholder="e.g. Metformin" value="{{ query }}">
+    <button type="submit" class="btn btn-block">Search</button>
+  </form>
+  {% if executed_sql %}
+    <div class="sql-label">Query executed</div>
+    <div class="sql-box">{{ executed_sql }}</div>
+  {% endif %}
+</div>
+
+{% if medicines %}
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Medicine</th><th>Generic Name</th><th>Company</th><th>Price</th><th>Stock</th><th>Expiry</th></tr></thead>
+      <tbody>
+        {% for m in medicines %}
+        <tr>
+          <td style="font-weight:600;">{{ m.name }}</td>
+          <td>{{ m.generic_name }}</td>
+          <td>{{ m.company }}</td>
+          <td>Rs {{ "%.2f"|format(m.price) }}</td>
+          <td>{{ m.stock }}</td>
+          <td>{{ m.expiry }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% elif query %}
+<div class="alert alert-error">No medicines match your search.</div>
+{% endif %}
+{% endblock %}

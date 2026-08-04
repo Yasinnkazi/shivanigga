@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}CarePoint - Doctor Login{% endblock %}
+{% block content %}
+<div class="auth-wrap">
+  <div class="card auth-card">
+    <div class="text-center" style="font-size:40px;">&#129489;</div>
+    <h2 class="card-title" style="text-align:center;">Doctor Login</h2>
+
+    {% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+
+    <form method="POST" action="{{ url_for('doctor_login') }}" autocomplete="off">
+      <label class="form-label">Username</label>
+      <input type="text" name="username" class="form-control" placeholder="e.g. drrao" required>
+      <label class="form-label">Password</label>
+      <input type="password" name="password" class="form-control" placeholder="&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;" required>
+      <button type="submit" class="btn btn-block">Login</button>
+    </form>
+
+    <div class="muted small mt" style="text-align:center;">Demo doctor: <code>drrao</code> / <code>medic123</code></div>
+
+    {% if executed_sql %}
+      <div class="sql-label">Query executed</div>
+      <div class="sql-box">{{ executed_sql }}</div>
+    {% endif %}
+
+    <div class="alert alert-warn mt">&#9888; Educational security lab - intentionally vulnerable login.</div>
+  </div>
+</div>
+{% endblock %}

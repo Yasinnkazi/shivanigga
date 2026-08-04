@@ -1,7 +1,8 @@
 """
-Shiva Khan - SQLite database layer.
+CarePoint - SQLite database layer.
 
-Educational SQL Injection lab. Intentionally vulnerable - classroom use only.
+Educational SQL Injection lab for a hospital management system.
+Intentionally vulnerable - classroom use only.
 
 On Vercel the filesystem is read-only except /tmp, so the SQLite file is
 created there and re-seeded on every cold start. Locally it is created in
